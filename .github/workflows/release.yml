@@ -1,0 +1,80 @@
+name: Release APK
+
+on:
+  push:
+    tags:
+      - 'v*-procnet*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0-procnet.1)'
+        required: true
+        default: 'v1.0-procnet.1'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install SDK packages
+        run: |
+          set -e
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -1)"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare release assets
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/TvTrafficOverlay-${TAG}.apk"
+          (cd dist && sha256sum "TvTrafficOverlay-${TAG}.apk" > SHA256SUMS.txt)
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: TvTrafficOverlay ${{ steps.meta.outputs.tag }}
+          body: |
+            基于 [ac523279673/TvTrafficOverlay](https://github.com/ac523279673/TvTrafficOverlay) 的 `/proc/net/dev` 兼容版（MIT 协议）。
+
+            ### 改动说明
+            - 优先直接读取 `/proc/net/dev` 汇总物理/外接上网网卡（`wlan*`、`eth*`、`enp*`、`eno*`、`ens*`、`usb*`、`rndis*`、`rmnet_data*`），排除 `lo`/`tun*`/`tap*`/`wg*`/`dummy*` 等虚拟接口避免 VPN 速率翻倍。
+            - 若 `/proc/net/dev` 不可读或未匹配到网卡，自动回退到原版 `TrafficStats`。
+            - 适用于 `NetworkStatsService` / `TrafficStats` 异常（始终显示 `0`）且 `/proc/net/dev` 可读的 Android TV / 运营商机顶盒（已在浪潮 CD1000 RK3528 Android 9 实测）。
+
+            ### 安装提示
+            - 本 APK 使用 Android 默认 debug 证书签名，若已安装原版请先卸载：
+              ```bash
+              adb uninstall com.tvtraffic.overlay
+              adb install -r -g TvTrafficOverlay-${{ steps.meta.outputs.tag }}.apk
+              adb shell appops set com.tvtraffic.overlay SYSTEM_ALERT_WINDOW allow
+              adb shell appops set com.tvtraffic.overlay GET_USAGE_STATS allow
+              ```
+          files: |
+            dist/TvTrafficOverlay-${{ steps.meta.outputs.tag }}.apk
+            dist/SHA256SUMS.txt
