@@ -1,11 +1,24 @@
 # TV Traffic Overlay
 
-[![Build APK](https://github.com/ac523279673/TvTrafficOverlay/actions/workflows/build.yml/badge.svg)](https://github.com/ac523279673/TvTrafficOverlay/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/ac523279673/TvTrafficOverlay?label=release)](https://github.com/ac523279673/TvTrafficOverlay/releases/latest)
+[![Build APK](https://github.com/linuxergx/TvTrafficOverlay/actions/workflows/build.yml/badge.svg)](https://github.com/linuxergx/TvTrafficOverlay/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/linuxergx/TvTrafficOverlay?label=release)](https://github.com/linuxergx/TvTrafficOverlay/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-6.0%2B-3ddc84.svg)](https://developer.android.com)
 
 [简体中文](README.md) | **English**
+
+> **Fork / Modification Notice**
+> Based on [ac523279673/TvTrafficOverlay](https://github.com/ac523279673/TvTrafficOverlay) under the original [MIT License](LICENSE).
+>
+> **What changed**: Only [TrafficSampler.java](app/src/main/java/com/tvtraffic/overlay/TrafficSampler.java) was modified to **prefer reading `/proc/net/dev` directly** across physical/external network interfaces, falling back to `TrafficStats` if `/proc/net/dev` is unreadable or matches no tracked interface.
+>
+> **Scope & Limitations**:
+> - **Target devices**: Android TV and carrier-customized TV boxes where `NetworkStatsService` / `TrafficStats` is broken (always returning `0`) and `/proc/net/dev` is readable (e.g., Android 9 or lower, or `SELinux permissive`). Tested on **Inspur CD1000 (RK3528, Android 9)**.
+> - **Supported interfaces**: Sums Wi-Fi (`wlan*`), wired Ethernet (`eth*`, `enp*`, `eno*`, `ens*`), USB Ethernet/tethering (`usb*`, `rndis*`), and cellular (`rmnet_data*`), while excluding virtual interfaces (`lo`, `tun*`, `tap*`, `wg*`, `dummy*`, etc.) to prevent double-counting when using a VPN.
+> - **Limitations**:
+>   1. On Android 10+ with `SELinux enforcing`, `/proc/net/dev` may be blocked for normal apps; it falls back to `TrafficStats`.
+>   2. Only fixes the global live-speed overlay; per-app usage ranking may still be empty on ROMs with a broken `NetworkStatsService`.
+>   3. Uninstall the upstream release APK before installing a differently signed build.
 
 A live network speed overlay for Android TV and TV boxes. Fully transparent, always on top: see upload and download speed at a glance, and check per-app traffic usage.
 

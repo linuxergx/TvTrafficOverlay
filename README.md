@@ -1,11 +1,24 @@
 # TV 流量悬浮窗（TvTrafficOverlay）
 
-[![Build APK](https://github.com/ac523279673/TvTrafficOverlay/actions/workflows/build.yml/badge.svg)](https://github.com/ac523279673/TvTrafficOverlay/actions/workflows/build.yml)
-[![Release](https://img.shields.io/github/v/release/ac523279673/TvTrafficOverlay?label=release)](https://github.com/ac523279673/TvTrafficOverlay/releases/latest)
+[![Build APK](https://github.com/linuxergx/TvTrafficOverlay/actions/workflows/build.yml/badge.svg)](https://github.com/linuxergx/TvTrafficOverlay/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/linuxergx/TvTrafficOverlay?label=release)](https://github.com/linuxergx/TvTrafficOverlay/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Android](https://img.shields.io/badge/Android-6.0%2B-3ddc84.svg)](https://developer.android.com)
 
 **简体中文** | [English](README.en.md)
+
+> **来源与修改说明**
+> 本仓库基于原项目 [ac523279673/TvTrafficOverlay](https://github.com/ac523279673/TvTrafficOverlay) 修改，完整保留原 [MIT](LICENSE) 开源协议及原作者署名。
+>
+> **相对原版的改动**：仅修改了 [TrafficSampler.java](app/src/main/java/com/tvtraffic/overlay/TrafficSampler.java)，将流量采集方式改为**优先直接读取内核`/proc/net/dev`**（汇总物理/外接上网网卡，读取失败或未匹配到网卡时自动回退到原版`TrafficStats`）。
+>
+> **适用范围与限制**：
+> - **适用设备**：Android TV及运营商定制网络机顶盒，尤其是内核升级后移除`xt_qtaguid`、但系统框架层`NetworkStatsService`未正常初始化（导致原版及普通网速App始终显示`0`），且`/proc/net/dev`对应用可读（如Android 9及以下或`SELinux permissive`）的设备。已在**浪潮CD1000（RK3528，Android 9）**上实测通过。
+> - **支持网卡**：同时统计WiFi（`wlan*`）、板载有线网卡（`eth*`/`enp*`/`eno*`/`ens*`）、USB网卡（`usb*`/`rndis*`）及蜂窝网卡（`rmnet_data*`）；自动排除`lo`、`tun*`、`tap*`、`wg*`、`dummy*`等虚拟接口，开启VPN时不会出现速率翻倍。
+> - **已知限制**：
+>   1. Android 10+且`SELinux enforcing`的设备可能限制普通App直接读取`/proc/net/dev`，此时会自动回退到原版`TrafficStats`；若目标ROM的`TrafficStats`本身也异常，则仍无法读出数据。
+>   2. 本修改仅针对**全局实时网速悬浮窗**；在`NetworkStatsService`异常的ROM上，“按应用流量排行”功能仍可能为空。
+>   3. 与原版Release包签名不同，覆盖安装前需先卸载原版。
 
 安卓电视 / 电视盒子用的实时网速悬浮窗。背景完全透明、置顶显示，随时看上下行速率，并可按应用统计流量。
 
